@@ -73,6 +73,10 @@ Reply with ONLY the action command. Do not include extra text.`,
         const appName = decision.split(":")[1]; // Extracts the part after the colon
         sendInternalLog(`Action detected: Opening ${appName}`);
 
+        if (!appName || appName === "") {
+          sendInternalLog("Error: Could not identify application name.");
+        }
+
         // Use child_process to launch the app
         import("child_process").then(({ exec }) => {
           exec(`start ${appName}`, (error) => {
