@@ -2,13 +2,40 @@
 
 This markdown will serve as a blurb describing what I've built for the Aelven AI assignment. It will contain information about my development process, architectural choices, and challenges faced.
 
+## How to Run
+
+First, download and run Ollama.
+
+1. Go to [Download Ollama](https://ollama.com/download/).
+2. Open Powershell
+3. Run `ollama run gemma4:12b` in shell
+
+Locally
+
+1. Clone this repo
+2. Run `npm install` in your terminal
+3. Run `npm start` in your terminal
+
+Compile your own binary
+
+1. Clone this repo
+2. Run `npm install` in your terminal
+3. Run `npm run make` in your terminal
+4. Find the setup exe in `out\make\squirrel.windows\x64\aelven-ai-agent-1.0.0 Setup.exe`
+
+Download Release
+
+1. Navigate to [releases](https://github.com/c9long/Aelven-AI-Assignment/releases)
+2. Download the latest release executable
+3. Run the exe file
+
 ## Process
 
 I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
 
 On the second attempt I already had a frontend library I was determined to use, and decided to drop my Agent, since the token consumption rate was disproportionately high (see [challenges faced](#challenges-faced) for details). I used Gemini chat instead. Having restarted the app and successfully generated a skeleton UI, I wanted to ensure the app could do more than move the mouse to a fixed point or read the screen. I first asked Gemini how I could leverage screenshot-desktop to capture a screenshot and save it to clipboard when asked to by the user. Then I decided to step it up to opening applications.
 
-Now that I have a reliable way to open applications, my next step is to allow the user to create "routines." These will be blocks of hard-coded commands, that can execute in sequence, one after another, to simulate a common routine.
+Now that I have a reliable way to open applications, my next step is to allow the user to create "routines." These will be blocks of hard-coded commands, that can execute in sequence, one after another, to simulate a common routine. I will also implement a "tts" option, so those with disabilities can use the computer hands-free.
 
 Some additional commands I wish to add
 
@@ -24,12 +51,6 @@ Uses components from [Blazity/shadcn-chatbot-kit](https://github.com/Blazity/sha
 ## Backend
 
 NodeJS backend. Local Ollama LLM API.
-
-To start Ollama
-
-1. Go to [Download Ollama](https://ollama.com/download/).
-2. Open Powershell
-3. Run `ollama run gemma4:12b`
 
 ## Challenges Faced
 
