@@ -1,6 +1,10 @@
 # Aelven AI Assignment - Christopher Long
 
-This markdown will serve as a blurb describing what I've built for the Aelven AI assignment. It will contain information about my development process, architectural choices, and challenges faced.
+This markdown will serve as a blurb describing what I've built for the Aelven AI assignment. Below contains information about my development process, architectural choices, and challenges faced.
+
+This app is meant to be a hands-free, voice activated PC use assistant, akin to "Jarvis" from Iron Man. It has very limited and primitive functions (it can only move the mouse, take a screenshot, or open applications), but has potential to expand to many more. My intent was to create an audio input feature, with which the user would be able to query the application with its requests. The locally running LLM would categorize the user's request within hard-coded intents, and those intents would smartly execute the user's request.
+
+This is discussed further in [process](#process), but major missing features include a "routine" functionality to execute multiple commands in sequence, speech-to-text (STT), and queuing multiple actions, similar to how a coding agent will generate a plan, then attempt to execute its steps 1 by 1.
 
 ## How to Run
 
@@ -37,7 +41,7 @@ Available Features
 
 ## Process
 
-I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
+I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Co-Pilot Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
 
 On the second attempt I already had a frontend library I was determined to use, and decided to drop my Agent, since the token consumption rate was disproportionately high (see [challenges faced](#challenges-faced) for details). I used Gemini chat instead. Having restarted the app and successfully generated a skeleton UI, I wanted to ensure the app could do more than move the mouse to a fixed point or read the screen. I first asked Gemini how I could leverage screenshot-desktop to capture a screenshot and save it to clipboard when asked to by the user. Then I decided to step it up to opening applications.
 
