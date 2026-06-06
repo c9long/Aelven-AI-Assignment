@@ -1,7 +1,5 @@
 import { execSync } from "child_process";
-import { mouse, straightTo } from "@nut-tree-fork/nut-js";
-import screenshot from "screenshot-desktop";
-import { clipboard, nativeImage, shell } from "electron";
+import { clipboard, shell, screen, desktopCapturer } from "electron";
 
 function getAppDictionary(): Record<string, string> {
   const psCommand = `powershell -NoProfile -Command "$StartMenuPaths = @(\\"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\", \\"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\"); $Shell = New-Object -ComObject WScript.Shell; Get-ChildItem -Path $StartMenuPaths -Filter \\"*.lnk\\" -File -Recurse | Select-Object @{Name='Name'; Expression={$_.BaseName}}, @{Name='Path'; Expression={try { $Shell.CreateShortcut($_.FullName).TargetPath } catch { \\"\\" }}} | Where-Object { $_.Path -ne \\"\\" } | ConvertTo-Json -Compress"`;
@@ -56,15 +54,27 @@ function findBestMatch(target: string, appMap: Record<string, string>) {
   return appList.find((app) => app.name.includes(normalizedTarget));
 }
 
-export const AgentTools = {
-  move: async (x = 400, y = 400) => {
-    await mouse.move(straightTo({ x, y }));
-    return `Mouse moved to (${x}, ${y})`;
-  },
+async function takeScreenshotAndCopy() {
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const { width, height } = primaryDisplay.size;
 
+  const scaleFactor = primaryDisplay.scaleFactor;
+  const pixelWidth = width * scaleFactor;
+  const pixelHeight = height * scaleFactor;
+
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width: pixelWidth, height: pixelHeight },
+  });
+
+  const screenImage = sources[0].thumbnail;
+
+  clipboard.writeImage(screenImage);
+}
+
+export const AgentTools = {
   screenshot: async () => {
-    const imgBuffer = await screenshot({ format: "png" });
-    clipboard.writeImage(nativeImage.createFromBuffer(imgBuffer));
+    await takeScreenshotAndCopy();
     return "Screenshot saved to clipboard.";
   },
 

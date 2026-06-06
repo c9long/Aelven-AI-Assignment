@@ -48,9 +48,6 @@ app.whenReady().then(() => {
         case "intent:open":
           result = await AgentTools.open(param?.split(":")[1]);
           break;
-        case "intent:move":
-          result = await AgentTools.move();
-          break;
         case "intent:screenshot":
           result = await AgentTools.screenshot();
           break;
@@ -86,7 +83,7 @@ async function classifyIntent(userPrompt: string) {
 Analyze the user's request. 
 1. If the user wants to open an app, identify the Application Name (e.g., "Edge", "Chrome", "Outlook").
    - Output format: "intent:open|target:<Application Name>"
-2. Other intents: "intent:move", "intent:screenshot", "intent:none"
+2. Other intents: "intent:screenshot", "intent:none"
 
 User: "${userPrompt}"
 Reply ONLY with the intent string.`,
