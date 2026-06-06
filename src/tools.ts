@@ -1,5 +1,24 @@
+import fs from "fs";
+import path from "path";
+import { createRequire } from "module";
 import { execSync } from "child_process";
-import { clipboard, shell, screen, desktopCapturer } from "electron";
+import { app, clipboard, shell, screen, desktopCapturer } from "electron";
+
+const require = createRequire(import.meta.url);
+
+type RobotjsModule = {
+  moveMouse(x: number, y: number): void;
+};
+
+function loadRobotjs(): RobotjsModule {
+  const packagedRobotjsPath = path.join(process.resourcesPath, "robotjs");
+
+  if (app.isPackaged && fs.existsSync(packagedRobotjsPath)) {
+    return require(packagedRobotjsPath) as RobotjsModule;
+  }
+
+  return require("robotjs") as RobotjsModule;
+}
 
 function getAppDictionary(): Record<string, string> {
   const psCommand = `powershell -NoProfile -Command "$StartMenuPaths = @(\\"C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\", \\"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\"); $Shell = New-Object -ComObject WScript.Shell; Get-ChildItem -Path $StartMenuPaths -Filter \\"*.lnk\\" -File -Recurse | Select-Object @{Name='Name'; Expression={$_.BaseName}}, @{Name='Path'; Expression={try { $Shell.CreateShortcut($_.FullName).TargetPath } catch { \\"\\" }}} | Where-Object { $_.Path -ne \\"\\" } | ConvertTo-Json -Compress"`;
@@ -76,6 +95,12 @@ export const AgentTools = {
   screenshot: async () => {
     await takeScreenshotAndCopy();
     return "Screenshot saved to clipboard.";
+  },
+
+  move: async () => {
+    const robotjs = loadRobotjs();
+    robotjs.moveMouse(500, 500);
+    return "Mouse moved to 500, 500.";
   },
 
   open: async (target: string) => {

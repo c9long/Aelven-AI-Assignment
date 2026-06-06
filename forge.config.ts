@@ -11,6 +11,7 @@ import { AutoUnpackNativesPlugin } from "@electron-forge/plugin-auto-unpack-nati
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    extraResource: ["node_modules/robotjs"],
   },
   rebuildConfig: {},
   makers: [

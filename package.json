@@ -1,7 +1,7 @@
 {
   "name": "aelven-ai-agent",
   "productName": "aelven-ai-agent",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "My Electron application description",
   "main": ".vite/build/main.js",
   "private": true,
@@ -53,6 +53,7 @@
     "react-dom": "^19.2.7",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "robotjs": "^0.7.1",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.3.0"
   }
