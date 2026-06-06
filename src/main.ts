@@ -35,10 +35,9 @@ app.whenReady().then(() => {
   ipcMain.handle("agent-message", async (_event, userPrompt: string) => {
     sendInternalLog(`Query received: "${userPrompt}"`);
 
-    // 1. Classification (now returns both)
+    // 1. Classification
     const { intent, thought } = await classifyIntent(userPrompt);
-    sendInternalLog(`LLM Thought: ${thought}`);
-    sendInternalLog(`LLM Intent: ${intent}`);
+    sendInternalLog(`User's intent classified as: "${intent}"`);
 
     // 2. Dispatching
     try {
@@ -83,13 +82,12 @@ async function classifyIntent(userPrompt: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "gemma4:12b",
-      prompt: `You are an OS automation agent. 
+      prompt: `You are an OS automation agent.
 Analyze the user's request. 
-1. If the user wants to open an application, identify the best Windows command to launch it. 
-   - Example: "Check my email" -> "outlook" or "msedge" (for web mail)
-   - Example: "Open the browser" -> "chrome" or "msedge"
-   - Output: "intent:open|target:<command>"
+1. If the user wants to open an app, identify the Application Name (e.g., "Edge", "Chrome", "Outlook").
+   - Output format: "intent:open|target:<Application Name>"
 2. Other intents: "intent:move", "intent:screenshot", "intent:none"
+
 User: "${userPrompt}"
 Reply ONLY with the intent string.`,
       think: true,
