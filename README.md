@@ -37,7 +37,7 @@ Available Features
 
 ## Process
 
-I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
+I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Co-Pilot Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
 
 On the second attempt I already had a frontend library I was determined to use, and decided to drop my Agent, since the token consumption rate was disproportionately high (see [challenges faced](#challenges-faced) for details). I used Gemini chat instead. Having restarted the app and successfully generated a skeleton UI, I wanted to ensure the app could do more than move the mouse to a fixed point or read the screen. I first asked Gemini how I could leverage screenshot-desktop to capture a screenshot and save it to clipboard when asked to by the user. Then I decided to step it up to opening applications.
 

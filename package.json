@@ -55,6 +55,7 @@
     "remark-gfm": "^4.0.1",
     "robotjs": "^0.7.1",
     "tailwind-merge": "^3.6.0",
-    "tailwindcss": "^4.3.0"
+    "tailwindcss": "^4.3.0",
+    "whisper-node": "^1.1.1"
   }
 }
