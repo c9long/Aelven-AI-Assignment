@@ -1,0 +1,40 @@
+# Aelven AI Assignment - Christopher Long
+
+This markdown will serve as a blurb describing what I've built for the Aelven AI assignment. It will contain information about my development process, architectural choices, and challenges faced.
+
+## Process
+
+I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
+
+On the second attempt I already had a frontend library I was determined to use, and decided to drop my Agent, since the token consumption rate was disproportionately high (see [challenges faced](#challenges-faced) for details). I used Gemini chat instead. Having restarted the app and successfully generated a skeleton UI, I wanted to ensure the app could do more than move the mouse to a fixed point or read the screen. I first asked Gemini how I could leverage screenshot-desktop to capture a screenshot and save it to clipboard when asked to by the user. Then I decided to step it up to opening applications.
+
+Now that I have a reliable way to open applications, my next step is to allow the user to create "routines." These will be blocks of hard-coded commands, that can execute in sequence, one after another, to simulate a common routine.
+
+Some additional commands I wish to add
+
+- close an app (do nothing if not open; close all running instances if multiple i.e. chrome)
+- check for updates
+- sfc scannow
+- shutdown, restart, hibernate, etc.
+
+## Frontend
+
+Uses components from [Blazity/shadcn-chatbot-kit](https://github.com/Blazity/shadcn-chatbot-kit).
+
+## Backend
+
+NodeJS backend. Local Ollama LLM API.
+
+To start Ollama
+
+1. Go to [Download Ollama](https://ollama.com/download/).
+2. Open Powershell
+3. Run `ollama run gemma4:12b`
+
+## Challenges Faced
+
+Due to GitHub for Education's new token counting policy, my LLM Agent's tokens were being used up at 10X the normal expected rate. As such, I avoided using my Co-Pilot agent and tried my best to use Google Gemini Chat.
+
+The first major challenge I faced was with respect to the frontend. I wanted to pull some open-source components because I didn't want to get bogged down trying to create something original. I found an existing library with chatbot components that used shadcn, and asked Gemini how I could pull some of its components (primarily made for NextJS web dev) into an Electron prototype. This involved having to restart the entire app, as the skeleton I had made up to that point included assumptions Gemini was making, including that the app would be in JS and not TS.
+
+Using cmd exec on Windows can only open a handful of system applications, and often gets lost with fuzzy-matching common names (i.e. edge = msedge, whereas google chrome = chrome). It completely fails when requested to open third party apps, such as League of Legends. To solve this, I asked Gemini for a series of powershell commands that could fetch all start menu apps and their file paths, store those in a dictionary, and when asked to open an application, could instead leverage electron's shell.openPath() to reliably open any third party app.
