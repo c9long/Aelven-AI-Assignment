@@ -48,6 +48,9 @@ app.whenReady().then(() => {
         case "intent:open":
           result = await AgentTools.open(param?.split(":")[1]);
           break;
+        case "intent:move":
+          result = await AgentTools.move();
+          break;
         case "intent:screenshot":
           result = await AgentTools.screenshot();
           break;
@@ -57,8 +60,9 @@ app.whenReady().then(() => {
 
       // 3. Return both to the UI
       return { content: result, thought };
-    } catch (err: any) {
-      sendInternalLog(`Execution error: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      sendInternalLog(`Execution error: ${message}`);
       return { content: "Action failed.", thought };
     }
   });
@@ -83,7 +87,9 @@ async function classifyIntent(userPrompt: string) {
 Analyze the user's request. 
 1. If the user wants to open an app, identify the Application Name (e.g., "Edge", "Chrome", "Outlook").
    - Output format: "intent:open|target:<Application Name>"
-2. Other intents: "intent:screenshot", "intent:none"
+2. If the user wants to move the mouse, output: "intent:move"
+3. If the user wants to take a screenshot, output: "intent:screenshot"
+4. Other intents: "intent:none"
 
 User: "${userPrompt}"
 Reply ONLY with the intent string.`,
