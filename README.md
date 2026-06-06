@@ -38,3 +38,7 @@ Due to GitHub for Education's new token counting policy, my LLM Agent's tokens w
 The first major challenge I faced was with respect to the frontend. I wanted to pull some open-source components because I didn't want to get bogged down trying to create something original. I found an existing library with chatbot components that used shadcn, and asked Gemini how I could pull some of its components (primarily made for NextJS web dev) into an Electron prototype. This involved having to restart the entire app, as the skeleton I had made up to that point included assumptions Gemini was making, including that the app would be in JS and not TS.
 
 Using cmd exec on Windows can only open a handful of system applications, and often gets lost with fuzzy-matching common names (i.e. edge = msedge, whereas google chrome = chrome). It completely fails when requested to open third party apps, such as League of Legends. To solve this, I asked Gemini for a series of powershell commands that could fetch all start menu apps and their file paths, store those in a dictionary, and when asked to open an application, could instead leverage electron's shell.openPath() to reliably open any third party app.
+
+## Limitations
+
+Due to the use of Powershell commands, this application will only run in its full capacity on Windows operating systems.
