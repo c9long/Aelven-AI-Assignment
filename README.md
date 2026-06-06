@@ -29,20 +29,28 @@ Download Release
 2. Download the latest release executable
 3. Run the exe file
 
+Available Features
+
+1. Tell the agent to move the mouse — hardcoded to move to 500, 500
+2. Tell the agent to take a screenshot — takes a screenshot and saves to clipboard
+3. Tell the agent to open an application — opens most installed applications according to a fuzzy matching algorithm
+
 ## Process
 
 I code primarily in VSCode and develop on Windows or Linux (I do not own a Mac). I began by asking Gemini what it thought the best tech stack would be to use for this task. It recommended electron, Vite, and NodeJS for the backend. It also guided me through setting up Ollama; this was pretty simple. Working in tandem with my Agent, I tried to update some of Gemini's outdated instructions. This was ultimately fruitless and I scrapped the first attempt.
 
 On the second attempt I already had a frontend library I was determined to use, and decided to drop my Agent, since the token consumption rate was disproportionately high (see [challenges faced](#challenges-faced) for details). I used Gemini chat instead. Having restarted the app and successfully generated a skeleton UI, I wanted to ensure the app could do more than move the mouse to a fixed point or read the screen. I first asked Gemini how I could leverage screenshot-desktop to capture a screenshot and save it to clipboard when asked to by the user. Then I decided to step it up to opening applications.
 
-Now that I have a reliable way to open applications, my next step is to allow the user to create "routines." These will be blocks of hard-coded commands, that can execute in sequence, one after another, to simulate a common routine. I will also implement a "tts" option, so those with disabilities can use the computer hands-free.
+Now that I have a reliable way to open applications, my next step is to allow the user to create "routines." These will be blocks of hard-coded commands, that can execute in sequence, one after another, to simulate a common routine.
 
-Some additional commands I wish to add
+Some additional commands I would add
 
-- close an app (do nothing if not open; close all running instances if multiple i.e. chrome)
-- check for updates
-- sfc scannow
+- Close an app (do nothing if not open; close all running instances if multiple i.e. chrome)
+- Check for Windows updates
+- sfc scannow to check device health
 - shutdown, restart, hibernate, etc.
+- STT/"hands-free" mode
+- "Routines" of chained actions the user can configure to perform repetitive tasks
 
 ## Frontend
 
