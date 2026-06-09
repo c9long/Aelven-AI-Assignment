@@ -7,7 +7,17 @@ declare const MAIN_WINDOW_VITE_NAME: string;
 
 let mainWindow: BrowserWindow | null = null;
 
-function createWindow() {
+// Enable Web Speech API (speech recognition) on Windows
+// These switches must be added before app.whenReady()
+const enabledFeatures = ["WebSpeechAddon", "WebSpeechAddonEnablePhonemes"].join(
+  ",",
+);
+const disabledFeatures = ["AudioServiceOnOSLevel"].join(",");
+
+app.commandLine.appendSwitch("enable-features", enabledFeatures);
+app.commandLine.appendSwitch("disable-features", disabledFeatures);
+
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -19,6 +29,17 @@ function createWindow() {
     },
   });
 
+  // Grant microphone permission automatically — required for Web Speech API in Electron
+  mainWindow.webContents.session.setPermissionRequestHandler(
+    (_webContents, permission, callback) => {
+      if (permission === "media" || permission === "geolocation") {
+        callback(true);
+      } else {
+        callback(false);
+      }
+    },
+  );
+
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
@@ -28,8 +49,68 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(() => {
-  createWindow();
+app.whenReady().then(async () => {
+  await createWindow();
+
+  // IPC channel for Ollama Whisper transcription
+  ipcMain.handle(
+    "ollama-transcribe-audio",
+    async (_event, wavBlobBase64: string) => {
+      // Verify Ollama is running with a health check first
+      let healthCheck: Response;
+      try {
+        healthCheck = await fetch("http://localhost:11434/api/tags", {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!healthCheck.ok) {
+          throw new Error(
+            `Ollama is reachable but returned HTTP ${healthCheck.status}. Ensure Ollama is running and a Whisper model (e.g., whisper) is pulled.`,
+          );
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `Cannot reach Ollama at http://localhost:11434 — ${message}. Start Ollama or check your connection.`,
+        );
+      }
+
+      // Send the audio data to the Whisper endpoint
+      let response: Response;
+      try {
+        response = await fetch("http://localhost:11434/api/transcriptions", {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: Buffer.from(wavBlobBase64, "base64"),
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw new Error(`Ollama HTTP request failed — ${message}`);
+      }
+
+      if (!response.ok) {
+        // Try to extract the error body for a more helpful message
+        let errorBody = "";
+        try {
+          errorBody = await response.text();
+        } catch {
+          // ignore read errors on empty bodies
+        }
+        throw new Error(
+          `Ollama transcription returned HTTP ${response.status}: ${errorBody || "unknown error"}`,
+        );
+      }
+
+      const data = await response.text();
+      const trimmed = data.trim();
+      if (!trimmed) {
+        throw new Error(
+          "Ollama transcription returned empty text (possible model mismatch — ensure a Whisper model is loaded)",
+        );
+      }
+      return trimmed;
+    },
+  );
 
   // IPC channel processing requests from the Frontend Chat view
   ipcMain.handle("agent-message", async (_event, userPrompt: string) => {

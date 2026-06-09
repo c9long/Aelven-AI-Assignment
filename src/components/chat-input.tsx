@@ -1,47 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Play } from "lucide-react";
 
-interface DictationSpeechRecognitionAlternative {
-  transcript: string;
+// Window augmentation for Electron contextBridge API
+interface ElectronAPI {
+  transcribeAudio: (wavBase64: string) => Promise<string>;
 }
 
-interface DictationSpeechRecognitionResult {
-  readonly 0: DictationSpeechRecognitionAlternative;
-  length: number;
+declare global {
+  interface Window {
+    electronAPI?: ElectronAPI;
+  }
 }
-
-interface DictationSpeechRecognitionResultList {
-  length: number;
-  [index: number]: DictationSpeechRecognitionResult;
-}
-
-interface DictationSpeechRecognitionEvent {
-  results: DictationSpeechRecognitionResultList;
-}
-
-interface DictationSpeechRecognitionErrorEvent {
-  error: string;
-  message: string;
-}
-
-interface DictationSpeechRecognition {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((event: DictationSpeechRecognitionEvent) => void) | null;
-  onerror: ((event: DictationSpeechRecognitionErrorEvent) => void) | null;
-  onend: (() => void) | null;
-}
-
-type DictationSpeechRecognitionConstructor = new () => DictationSpeechRecognition;
-type DictationWindow = Window & {
-  SpeechRecognition?: DictationSpeechRecognitionConstructor;
-  webkitSpeechRecognition?: DictationSpeechRecognitionConstructor;
-};
 
 export function ChatInput({
   onSendMessage,
@@ -53,8 +22,9 @@ export function ChatInput({
   const [input, setInput] = useState("");
   const [isDictating, setIsDictating] = useState(false);
   const [dictationError, setDictationError] = useState<string | null>(null);
-  const recognitionRef = useRef<DictationSpeechRecognition | null>(null);
   const draftRef = useRef("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     draftRef.current = input;
@@ -62,71 +32,89 @@ export function ChatInput({
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        rec.stop();
+      }
     };
   }, []);
 
   const stopDictation = () => {
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    if (mediaRecorderRef.current?.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    mediaRecorderRef.current = null;
     setIsDictating(false);
   };
 
-  const startDictation = () => {
+  const startDictation = async () => {
     if (disabled) return;
 
-    const dictationWindow = window as DictationWindow;
-    const SpeechRecognitionCtor =
-      dictationWindow.SpeechRecognition ?? dictationWindow.webkitSpeechRecognition;
+    setDictationError(null);
+    audioChunksRef.current = [];
 
-    if (SpeechRecognitionCtor === undefined) {
-      setDictationError("Speech recognition is not available in this build.");
+    // Request microphone access first
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setDictationError(
+        "Microphone access denied. Please allow microphone permissions.",
+      );
       return;
     }
 
-    setDictationError(null);
-    const recognition = new SpeechRecognitionCtor();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    recognition.lang = "en-US";
-
     const baseDraft = draftRef.current.trimEnd();
 
-    recognition.onresult = (event) => {
-      const transcript = Array.from({ length: event.results.length }, (_, index) => {
-        return event.results[index]?.[0]?.transcript ?? "";
-      })
-        .join(" ")
-        .trim();
+    // Use MediaRecorder to capture audio (outputs webm/ogg, which Whisper accepts)
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : MediaRecorder.isTypeSupported("audio/ogg;codecs=vorbis")
+        ? "audio/ogg;codecs=vorbis"
+        : "audio/webm";
 
-      if (!transcript) return;
+    const recorder = new MediaRecorder(stream, { mimeType });
+    mediaRecorderRef.current = recorder;
 
-      const nextValue = baseDraft.length > 0 ? `${baseDraft} ${transcript}` : transcript;
-      setInput(nextValue);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        audioChunksRef.current.push(event.data);
+      }
     };
 
-    recognition.onerror = (event) => {
-      setDictationError(event.message || event.error);
-      stopDictation();
+    recorder.onstop = async () => {
+      // Release all mic tracks
+      stream.getTracks().forEach((track) => track.stop());
+
+      const blob = new Blob(audioChunksRef.current, { type: mimeType });
+
+      // Convert to WAV via base64 (Whisper on Ollama expects PCM WAV)
+      const wavBase64 = await blobToWavBase64(blob);
+
+      try {
+        const transcribedText =
+          await window.electronAPI?.transcribeAudio(wavBase64);
+
+        if (!transcribedText || transcribedText.trim().length === 0) {
+          setDictationError("No speech detected. Please try again.");
+          return;
+        }
+
+        const nextValue =
+          baseDraft.length > 0
+            ? `${baseDraft} ${transcribedText}`
+            : transcribedText;
+        setInput(nextValue);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setDictationError(
+          `Transcription failed: ${message}. Ensure Ollama is running with a Whisper model.`,
+        );
+      }
     };
 
-    recognition.onend = () => {
-      setIsDictating(false);
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = recognition;
+    recorder.start();
     setIsDictating(true);
-
-    try {
-      recognition.start();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setDictationError(message);
-      stopDictation();
-    }
   };
 
   const toggleDictation = () => {
@@ -134,7 +122,6 @@ export function ChatInput({
       stopDictation();
       return;
     }
-
     startDictation();
   };
 
@@ -149,7 +136,10 @@ export function ChatInput({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="p-4 border-t border-zinc-900 bg-zinc-950/60 backdrop-blur-md">
+    <form
+      onSubmit={handleSubmit}
+      className="p-4 border-t border-zinc-900 bg-zinc-950/60 backdrop-blur-md"
+    >
       <div className="relative flex items-center max-w-4xl mx-auto bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 focus-within:border-zinc-700 transition-all shadow-2xl">
         <input
           type="text"
@@ -176,7 +166,11 @@ export function ChatInput({
                 : "bg-zinc-800 hover:bg-zinc-700 text-zinc-100 p-1.5 rounded-lg transition-all disabled:opacity-50"
             }
           >
-            {isDictating ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+            {isDictating ? (
+              <MicOff className="h-3.5 w-3.5" />
+            ) : (
+              <Mic className="h-3.5 w-3.5" />
+            )}
           </button>
           <button
             type="submit"
@@ -191,9 +185,117 @@ export function ChatInput({
         {dictationError !== null ? (
           <span className="text-red-400">{dictationError}</span>
         ) : isDictating ? (
-          <span className="text-emerald-400">Listening for speech...</span>
+          <span className="text-emerald-400">Listening... Speak clearly.</span>
         ) : null}
       </div>
     </form>
   );
+}
+
+// Convert audio blob to WAV/PCM base64 for Ollama Whisper API
+function blobToWavBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const arrayBuffer = reader.result as ArrayBuffer;
+      const view = new DataView(arrayBuffer);
+
+      // Parse input format (webm/ogg container) — we need raw PCM data
+      // Since MediaRecorder outputs webm/ogg, decode via AudioContext for WAV
+      const audioContext = new AudioContext();
+      blob.arrayBuffer().then((buffer) => {
+        audioContext.decodeAudioData(buffer).then((decodedData) => {
+          const wav = encodeWav(decodedData);
+          const bytes = new Uint8Array(wav);
+          let binary = "";
+          for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          resolve(btoa(binary));
+          audioContext.close();
+        });
+      });
+    };
+    reader.onerror = () => {
+      reject(new Error("Failed to read audio data"));
+    };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+// Encode AudioBuffer to WAV (PCM 16-bit, mono, 16kHz) — standard Whisper format
+function encodeWav(decodedData: AudioBuffer): ArrayBuffer {
+  const numChannels = decodedData.numberOfChannels;
+  const sampleRate = decodedData.sampleRate;
+  // Resample to 16kHz (Whisper's native sampling rate) with mono channel mixdown
+  const resampled = resampleToMono16k(decodedData);
+  const channels = resampled.numberOfChannels;
+  const sr = resampled.sampleRate;
+
+  const length = resampled.length * channels * 2; // 16-bit PCM = 2 bytes per sample
+  const buffer = new ArrayBuffer(44 + length);
+  const view = new DataView(buffer);
+
+  // WAV header (RIFF format)
+  writeString(view, 0, "RIFF");
+  view.setUint32(4, 36 + length, true);
+  writeString(view, 8, "WAVE");
+  writeString(view, 12, "fmt ");
+  view.setUint32(16, 16, true); // fmt chunk size
+  view.setUint16(20, 1, true); // PCM format
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * channels * 2, true); // byte rate
+  view.setUint16(32, channels * 2, true); // block align
+  view.setUint16(34, 16, true); // bits per sample
+  writeString(view, 36, "data");
+  view.setUint32(40, length, true);
+
+  // Write PCM samples
+  let offset = 44;
+  for (let i = 0; i < resampled.length; i++) {
+    for (let ch = 0; ch < channels; ch++) {
+      const sample = resampled.getChannelData(ch)[i];
+      const int16 = Math.max(-1, Math.min(1, sample)) * 32767;
+      view.setInt16(offset, int16, true);
+      offset += 2;
+    }
+  }
+
+  return buffer;
+}
+
+function writeString(view: DataView, offset: number, str: string) {
+  for (let i = 0; i < str.length; i++) {
+    view.setUint8(offset + i, str.charCodeAt(i));
+  }
+}
+
+// Resample AudioBuffer to mono at 16kHz using simple linear interpolation
+function resampleToMono16k(source: AudioBuffer): AudioBuffer {
+  const targetLength = Math.round(
+    (source.duration * 16000) / source.sampleRate,
+  );
+  const destination = new AudioContext({ sampleRate: 16000 }).createBuffer(
+    1,
+    targetLength,
+    16000,
+  );
+  const dstData = destination.getChannelData(0);
+
+  for (let i = 0; i < targetLength; i++) {
+    const position = i * (source.sampleRate / 16000);
+    const index = Math.floor(position);
+    const fraction = position - index;
+    const srcChannel = source.getChannelData(0);
+
+    if (index + 1 < srcChannel.length) {
+      dstData[i] =
+        srcChannel[index] * (1 - fraction) + srcChannel[index + 1] * fraction;
+    } else {
+      dstData[i] = srcChannel[index] || 0;
+    }
+  }
+
+  return destination;
 }
